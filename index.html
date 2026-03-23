@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>학습 몬스터 도감</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Noto Sans KR',sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:#0f172a;overflow-x:hidden}
+@keyframes bounce-in{0%{transform:scale(0);opacity:0}50%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes pulse-glow{0%,100%{box-shadow:0 0 5px rgba(59,130,246,0.5)}50%{box-shadow:0 0 25px rgba(59,130,246,0.8)}}
+@keyframes slide-up{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes confetti-fall{0%{transform:translateY(-100vh) rotate(0deg);opacity:1}100%{transform:translateY(100vh) rotate(720deg);opacity:0}}
+@keyframes boss-pulse{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.08);filter:brightness(1.3)}}
+@keyframes hit-flash{0%{filter:brightness(1)}50%{filter:brightness(3)}100%{filter:brightness(1)}}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes rainbow{0%{color:#f87171}16%{color:#fb923c}33%{color:#facc15}50%{color:#4ade80}66%{color:#60a5fa}83%{color:#a78bfa}100%{color:#f87171}}
+.anim-bounce-in{animation:bounce-in .5s ease-out}
+.anim-shake{animation:shake .4s ease-in-out}
+.anim-float{animation:float 3s ease-in-out infinite}
+.anim-pulse-glow{animation:pulse-glow 2s infinite}
+.anim-slide-up{animation:slide-up .4s ease-out}
+.anim-boss{animation:boss-pulse 2s infinite}
+.anim-hit{animation:hit-flash .3s}
+.anim-spin{animation:spin 1s linear infinite}
+.anim-rainbow{animation:rainbow 2s linear infinite}
+.confetti{position:fixed;width:10px;height:10px;top:-10px;animation:confetti-fall 3s linear forwards;pointer-events:none;z-index:9999;border-radius:2px}
+.monster-sprite{image-rendering:pixelated;transition:transform .3s}
+.monster-sprite:hover{transform:scale(1.15)}
+.btn-press{transition:transform .1s}
+.btn-press:active{transform:scale(0.93)}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:#1e293b}
+::-webkit-scrollbar-thumb{background:#475569;border-radius:3px}
+.glass{background:rgba(255,255,255,0.05);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.1)}
+.timer-bar{transition:width 0.1s linear}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useCallback,useMemo,useRef,memo}=React;
+
+// ─── QUESTION DATA ───────────────────────────────────────────────
+const QUESTIONS={
+korean:{
+  name:'한국어 맞춤법',icon:'🇰🇷',color:'from-rose-600 to-pink-600',bg:'bg-rose-600',accent:'rose',
+  levels:[
+    {name:'받침 구분',desc:'ㄱ/ㅋ, ㄷ/ㅌ 등 받침 구분하기',
+     questions:[
+      {q:'다음 중 맞춤법이 맞는 것은?',a:['부엌','부억','부었','부옥'],c:0},
+      {q:'"밖"의 올바른 받침은?',a:['ㄱ','ㅋ','ㄲ','ㅂ'],c:1},
+      {q:'다음 중 맞는 것은?',a:['갛다','같다','갗다','갘다'],c:1},
+      {q:'"꽃"의 받침으로 알맞은 것은?',a:['ㅈ','ㅊ','ㅉ','ㅅ'],c:1},
+      {q:'다음 중 올바른 표기는?',a:['있다','잇다','이따','있따'],c:0},
+      {q:'"솥"의 올바른 표기는?',a:['솓','솟','솥','솓'],c:2},
+      {q:'다음 중 맞는 표기는?',a:['넋','넉','넛','녁'],c:0},
+      {q:'"읽다"의 받침은?',a:['ㄱ','ㄹㄱ','ㄺ','ㄹ'],c:2},
+      {q:'다음 중 맞춤법이 맞는 것은?',a:['닭','달ㄱ','닥','달그'],c:0},
+      {q:'"삶"의 받침은?',a:['ㅁ','ㄹㅁ','ㄻ','ㄹ'],c:2},
+      {q:'다음 중 올바른 것은?',a:['흙','흑','흘ㄱ','흩'],c:0},
+      {q:'"값"의 올바른 받침은?',a:['ㅂ','ㅂㅅ','ㅄ','ㅅ'],c:2},
+      {q:'다음 중 맞는 것은?',a:['옆','엽','엿','옃'],c:0},
+      {q:'"없다"의 받침은?',a:['ㅂ','ㅄ','ㅂㅅ','ㅅ'],c:1},
+      {q:'다음 중 올바른 표기는?',a:['짧다','짤다','짤따','짤ㅂ다'],c:0},
+      {q:'"낮"의 올바른 받침은?',a:['ㅈ','ㅊ','ㅉ','ㅅ'],c:0},
+      {q:'다음 중 맞는 것은?',a:['앞','압','앞ㅍ','아프'],c:0},
+      {q:'"높다"의 받침은?',a:['ㅍ','ㅂ','ㅎ','ㅂㅎ'],c:0},
+      {q:'다음 중 올바른 표기는?',a:['맑다','막다','말다','말ㄱ다'],c:0},
+      {q:'"잎"의 올바른 받침은?',a:['ㅂ','ㅍ','ㅃ','ㅎ'],c:1},
+      {q:'다음 중 맞는 것은?',a:['몫','목','못','몸'],c:0},
+      {q:'"핥다"의 받침은?',a:['ㅌ','ㅎ','ㄹ','ㅀ'],c:3},
+    ]},
+    {name:'헷갈리는 맞춤법',desc:'되/돼, 안/않 등 구분하기',
+     questions:[
+      {q:'"내일 학교에 가도 ___?" 빈칸에 알맞은 것은?',a:['되','돼','대','데'],c:1},
+      {q:'"숙제를 ___ 했다" 빈칸에 알맞은 것은?',a:['안','않','앉','안해'],c:0},
+      {q:'"선생님___서 학생을 가르친다" 빈칸에 알맞은 것은?',a:['으로','로서','로써','로서는'],c:1},
+      {q:'"연필___써 글을 쓴다" 빈칸에 알맞은 것은?',a:['으로','로서','로써','로선'],c:2},
+      {q:'"___ 일이냐?" 빈칸에 알맞은 것은?',a:['웬','왠','원','뭔'],c:0},
+      {q:'"___지 모르겠다" 빈칸에 알맞은 것은?',a:['웬','왠','원','뭔'],c:1},
+      {q:'"그렇게 하면 ___" 알맞은 것은?',a:['되','돼','대','되ㅎ'],c:1},
+      {q:'"먹어도 ___는 음식" 알맞은 것은?',a:['되','돼','대','도이'],c:1},
+      {q:'"가지 ___ 으면 좋겠다" 알맞은 것은?',a:['안','않','안하','않하'],c:1},
+      {q:'"나는 학생이 ___ 수 없다" 알맞은 것은?',a:['될','돼','되','됄'],c:0},
+      {q:'"배가 너무 불___서" 알맞은 것은?',a:['러','려','러서','려서'],c:0},
+      {q:'"___든지 할 수 있다" 알맞은 것은?',a:['뭐','무어','뭐는','머'],c:0},
+      {q:'"다 ___어?" 알맞은 것은?',a:['되','됐','대','데'],c:1},
+      {q:'"이 일은 ___ 된다" 알맞은 것은?',a:['않','안','안이','않이'],c:1},
+      {q:'"바램"과 "바람" 중 맞는 것은?',a:['바램','바람','바램이','둘 다 맞음'],c:1},
+      {q:'"어의없다"와 "어이없다" 중 맞는 것은?',a:['어의없다','어이없다','둘 다 맞음','둘 다 틀림'],c:1},
+      {q:'"몇 일"과 "며칠" 중 맞는 것은?',a:['몇 일','며칠','몇일','둘 다 맞음'],c:1},
+      {q:'"설레임"과 "설렘" 중 맞는 것은?',a:['설레임','설렘','설레','둘 다 맞음'],c:1},
+      {q:'"오랫만에"와 "오랜만에" 중 맞는 것은?',a:['오랫만에','오랜만에','오래간만에','오랫간만에'],c:2},
+      {q:'"금새"와 "금세" 중 맞는 것은?',a:['금새','금세','금셰','둘 다 맞음'],c:1},
+      {q:'"뵈요"와 "봬요" 중 맞는 것은?',a:['뵈요','봬요','보여요','뵙요'],c:1},
+    ]},
+    {name:'띄어쓰기',desc:'한 단어 vs 두 단어 구분하기',
+     questions:[
+      {q:'"그동안" - 띄어쓰기가 맞는 것은?',a:['그동안','그 동안','그동 안','그 동 안'],c:0},
+      {q:'"할수있다" - 올바른 띄어쓰기는?',a:['할수있다','할 수 있다','할수 있다','할 수있다'],c:1},
+      {q:'"대로" 앞 띄어쓰기: "너___대로 해라"',a:['너대로','너 대로','둘 다 맞음','둘 다 틀림'],c:1},
+      {q:'"만큼" 앞 띄어쓰기: "할 수 있는___만큼"',a:['있는만큼','있는 만큼','둘 다 맞음','둘 다 틀림'],c:1},
+      {q:'"그래서인지" - 올바른 띄어쓰기는?',a:['그래서인지','그래서 인지','그래 서인지','그래 서 인지'],c:0},
+      {q:'"못하다" - 올바른 띄어쓰기는?',a:['못하다','못 하다','둘 다 가능','둘 다 틀림'],c:2},
+      {q:'"좀더" - 올바른 띄어쓰기는?',a:['좀더','좀 더','둘 다 맞음','둘 다 틀림'],c:1},
+      {q:'"이것은" - 올바른 띄어쓰기는?',a:['이것은','이 것은','이것 은','이 것 은'],c:0},
+      {q:'"한번" 의미가 "시도"일 때 띄어쓰기는?',a:['한번','한 번','둘 다 가능','둘 다 틀림'],c:1},
+      {q:'"며칠째" - 올바른 띄어쓰기는?',a:['며칠째','며칠 째','며 칠째','며 칠 째'],c:0},
+      {q:'"아무것도" - 올바른 띄어쓰기는?',a:['아무것도','아무 것도','아무것 도','아무 것 도'],c:0},
+      {q:'"뿐만아니라" - 올바른 띄어쓰기는?',a:['뿐만아니라','뿐만 아니라','뿐 만 아니라','뿐만아 니라'],c:1},
+      {q:'"데에" - 올바른 띄어쓰기는?',a:['하는데에','하는 데에','하는데 에','하는 데 에'],c:1},
+      {q:'"할것이다" - 올바른 띄어쓰기는?',a:['할것이다','할 것이다','할것 이다','할 것 이다'],c:1},
+      {q:'"나도역시" - 올바른 띄어쓰기는?',a:['나도역시','나도 역시','나 도역시','나 도 역시'],c:1},
+      {q:'"집에서처럼" - 올바른 띄어쓰기는?',a:['집에서처럼','집에서 처럼','집 에서처럼','집 에서 처럼'],c:0},
+      {q:'"얼마나많은" - 올바른 띄어쓰기는?',a:['얼마나많은','얼마나 많은','얼마 나많은','얼마 나 많은'],c:1},
+      {q:'"그러므로" - 띄어쓰기가 맞는 것은?',a:['그러므로','그러 므로','그 러므로','그 러 므로'],c:0},
+      {q:'"다시한번" - 올바른 띄어쓰기는?',a:['다시한번','다시 한번','다시한 번','다시 한 번'],c:3},
+      {q:'"잘못된" - 올바른 띄어쓰기는?',a:['잘못된','잘 못된','잘못 된','잘 못 된'],c:0},
+    ]}
+  ]
+},
+science:{
+  name:'과학 퀴즈',icon:'🔬',color:'from-emerald-600 to-green-600',bg:'bg-emerald-600',accent:'emerald',
+  levels:[
+    {name:'동물의 세계',desc:'동물 분류, 특징, 서식지',
+     questions:[
+      {q:'다음 중 포유류가 아닌 것은?',a:['고래','박쥐','펭귄','돌고래'],c:2},
+      {q:'곤충의 다리는 모두 몇 개인가요?',a:['4개','6개','8개','10개'],c:1},
+      {q:'다음 중 파충류는?',a:['개구리','도롱뇽','도마뱀','두꺼비'],c:2},
+      {q:'거미의 다리는 몇 개인가요?',a:['6개','8개','10개','4개'],c:1},
+      {q:'다음 중 변온동물은?',a:['고양이','뱀','참새','토끼'],c:1},
+      {q:'고래는 어떤 동물인가요?',a:['어류','포유류','파충류','양서류'],c:1},
+      {q:'나비의 변태 순서로 맞는 것은?',a:['알→번데기→애벌레→나비','알→애벌레→번데기→나비','애벌레→알→번데기→나비','알→나비→번데기→애벌레'],c:1},
+      {q:'다음 중 초식동물은?',a:['사자','호랑이','기린','독수리'],c:2},
+      {q:'박쥐는 어떤 분류에 속하나요?',a:['조류','포유류','파충류','곤충'],c:1},
+      {q:'다음 중 알을 낳지 않는 동물은?',a:['닭','거북이','강아지','뱀'],c:2},
+      {q:'북극곰의 피부색은?',a:['흰색','검은색','갈색','회색'],c:1},
+      {q:'문어의 심장은 몇 개인가요?',a:['1개','2개','3개','4개'],c:2},
+      {q:'다음 중 야행성 동물은?',a:['닭','올빼미','참새','비둘기'],c:1},
+      {q:'카멜레온의 특별한 능력은?',a:['날기','몸 색 바꾸기','물속 숨쉬기','초음파 사용'],c:1},
+      {q:'다음 중 잡식동물은?',a:['소','사자','곰','토끼'],c:2},
+      {q:'개미는 자기 몸무게의 몇 배를 들 수 있나요?',a:['5배','10배','50배','100배'],c:2},
+    ]},
+    {name:'우주와 태양계',desc:'행성, 별, 달',
+     questions:[
+      {q:'태양계에서 가장 큰 행성은?',a:['토성','목성','천왕성','해왕성'],c:1},
+      {q:'지구에서 가장 가까운 별은?',a:['북극성','시리우스','태양','베텔게우스'],c:2},
+      {q:'태양계 행성 중 태양에서 가장 가까운 것은?',a:['금성','수성','지구','화성'],c:1},
+      {q:'달에는 무엇이 없나요?',a:['산','크레이터','공기','돌'],c:2},
+      {q:'화성의 별명은?',a:['파란 행성','빨간 행성','초록 행성','하얀 행성'],c:1},
+      {q:'토성의 특징은?',a:['고리가 있다','물이 많다','가장 작다','태양에 가장 가깝다'],c:0},
+      {q:'지구가 태양을 한 바퀴 도는 시간은?',a:['하루','한 달','1년','100년'],c:2},
+      {q:'달이 지구를 한 바퀴 도는 시간은?',a:['하루','약 한 달','1년','일주일'],c:1},
+      {q:'밤하늘에서 가장 밝은 별은?',a:['북극성','시리우스','베가','카펠라'],c:1},
+      {q:'태양은 어떤 종류의 천체인가요?',a:['행성','항성','위성','혜성'],c:1},
+      {q:'다음 중 왜소행성은?',a:['화성','목성','명왕성','금성'],c:2},
+      {q:'우주비행사가 달에서 가벼운 이유는?',a:['공기가 없어서','중력이 약해서','온도가 낮아서','물이 없어서'],c:1},
+      {q:'별이 반짝이는 이유는?',a:['별이 움직여서','대기가 흔들려서','별이 폭발해서','구름 때문에'],c:1},
+      {q:'지구의 위성은?',a:['태양','달','화성','금성'],c:1},
+      {q:'태양계에서 고리가 있는 행성이 아닌 것은?',a:['토성','목성','지구','천왕성'],c:2},
+      {q:'은하수는 무엇인가요?',a:['강 이름','우리 은하','별 하나','행성 이름'],c:1},
+    ]},
+    {name:'인체의 신비',desc:'장기, 뼈, 감각',
+     questions:[
+      {q:'사람의 뼈는 약 몇 개인가요?',a:['100개','206개','300개','500개'],c:1},
+      {q:'음식을 소화시키는 장기는?',a:['심장','폐','위','뇌'],c:2},
+      {q:'피를 온몸으로 보내는 장기는?',a:['위','폐','간','심장'],c:3},
+      {q:'산소를 받아들이는 장기는?',a:['심장','폐','위','신장'],c:1},
+      {q:'우리 몸에서 가장 큰 장기는?',a:['심장','뇌','피부','간'],c:2},
+      {q:'혈액의 색이 빨간 이유는?',a:['철분 때문','산소 때문','물 때문','설탕 때문'],c:0},
+      {q:'다음 중 감각이 아닌 것은?',a:['시각','촉각','미각','기억'],c:3},
+      {q:'뇌가 하는 일이 아닌 것은?',a:['생각하기','기억하기','피 걸러내기','몸 움직이기'],c:2},
+      {q:'이의 가장 바깥층 이름은?',a:['상아질','에나멜','신경','잇몸'],c:1},
+      {q:'사람의 오감 중 코로 느끼는 것은?',a:['미각','촉각','후각','청각'],c:2},
+      {q:'근육의 역할은?',a:['소화','호흡','움직임','생각'],c:2},
+      {q:'적혈구의 역할은?',a:['세균 잡기','산소 운반','혈액 굳히기','영양분 저장'],c:1},
+      {q:'뼈가 부러졌을 때 하는 것은?',a:['깁스','주사만','약만','운동'],c:0},
+      {q:'우리 몸의 체온은 보통 몇 도인가요?',a:['35°C','36.5°C','38°C','40°C'],c:1},
+      {q:'위에서 나오는 액체는?',a:['침','위액','눈물','땀'],c:1},
+    ]},
+    {name:'날씨와 계절',desc:'기상현상, 계절변화',
+     questions:[
+      {q:'비가 오기 전에 하늘에 생기는 것은?',a:['무지개','구름','별','오로라'],c:1},
+      {q:'봄에 볼 수 있는 것은?',a:['눈사람','벚꽃','단풍','낙엽'],c:1},
+      {q:'태풍의 중심을 무엇이라 하나요?',a:['태풍의 꼬리','태풍의 눈','태풍의 팔','태풍의 머리'],c:1},
+      {q:'무지개는 언제 볼 수 있나요?',a:['밤에','비 온 후 햇빛이 있을 때','눈 올 때','항상'],c:1},
+      {q:'여름의 특징이 아닌 것은?',a:['더운 날씨','긴 낮시간','눈이 내림','장마'],c:2},
+      {q:'기온을 재는 도구는?',a:['저울','온도계','자','시계'],c:1},
+      {q:'바람이 부는 이유는?',a:['지구가 돌아서','기온 차이 때문','달 때문에','물 때문에'],c:1},
+      {q:'겨울에 눈이 내리는 이유는?',a:['구름이 얼어서','기온이 낮아서','바람이 불어서','밤이 길어서'],c:1},
+      {q:'가을의 특징은?',a:['벚꽃이 핀다','단풍이 든다','장마가 온다','눈이 내린다'],c:1},
+      {q:'천둥과 번개 중 먼저 보이는 것은?',a:['천둥','번개','동시에','상황마다 다름'],c:1},
+      {q:'우박은 무엇으로 만들어지나요?',a:['돌','모래','얼음','먼지'],c:2},
+      {q:'습도가 높으면 어떤 느낌인가요?',a:['건조하다','끈적끈적하다','추운다','시원하다'],c:1},
+      {q:'안개는 무엇인가요?',a:['연기','먼지','낮게 깔린 구름','비'],c:2},
+      {q:'봄바람의 특징은?',a:['매우 차갑다','따뜻하고 건조하다','매우 뜨겁다','비가 많이 온다'],c:1},
+      {q:'일기예보에서 기압이 낮으면?',a:['맑은 날씨','흐린 날씨','항상 눈','바람 없음'],c:1},
+    ]}
+  ]
+},
+coding:{
+  name:'코딩 퍼즐',icon:'💻',color:'from-blue-600 to-cyan-600',bg:'bg-blue-600',accent:'blue',
+  levels:[
+    {name:'순서대로 정렬',desc:'알고리즘 기초 - 단계별 명령',
+     questions:[
+      {q:'라면 끓이기 순서: ①면 넣기 ②물 끓이기 ③물 넣기 ④스프 넣기',a:['③②①④','②③①④','③②④①','①②③④'],c:0},
+      {q:'숫자 [3,1,4,2]를 작은 것부터 정렬하면?',a:['1,2,3,4','4,3,2,1','1,3,2,4','2,1,4,3'],c:0},
+      {q:'로봇이 앞으로 3칸, 오른쪽, 앞으로 2칸 가면 총 몇 칸?',a:['3칸','5칸','6칸','2칸'],c:1},
+      {q:'세수하기 순서: ①수건으로 닦기 ②세수하기 ③수도꼭지 틀기',a:['①②③','③②①','②③①','③①②'],c:1},
+      {q:'[5,2,8,1] 에서 가장 큰 수를 찾는 방법은?',a:['처음 것 고르기','모두 비교하기','마지막 것 고르기','아무거나 고르기'],c:1},
+      {q:'컴퓨터가 일하는 순서는?',a:['출력→처리→입력','입력→처리→출력','처리→입력→출력','출력→입력→처리'],c:1},
+      {q:'블록 쌓기: 빨강→파랑→노랑 순서를 거꾸로 하면?',a:['노랑→파랑→빨강','빨강→노랑→파랑','파랑→빨강→노랑','노랑→빨강→파랑'],c:0},
+      {q:'1부터 10까지 짝수만 순서대로 나열하면?',a:['1,3,5,7,9','2,4,6,8,10','1,2,3,4,5','10,8,6,4,2'],c:1},
+      {q:'미로 찾기: 벽을 만나면 어떻게 해야 하나요?',a:['뚫고 간다','다른 길을 찾는다','멈춘다','처음으로 돌아간다'],c:1},
+      {q:'알고리즘이란 무엇인가요?',a:['컴퓨터 부품','문제 해결 순서','게임 이름','프로그래밍 언어'],c:1},
+      {q:'요리 레시피는 어떤 개념과 비슷한가요?',a:['변수','알고리즘','버그','데이터'],c:1},
+      {q:'택배 배달 순서로 효율적인 것은?',a:['먼 곳부터','가까운 곳부터','무작위로','번호 순서대로'],c:1},
+      {q:'로봇에게 정사각형을 그리게 하려면? (앞으로+회전)',a:['앞으로→오른쪽 4번','앞으로 4번','오른쪽 4번','앞으로→왼쪽 2번'],c:0},
+      {q:'3개의 숫자를 크기 순으로 정렬하려면 최소 몇 번 비교?',a:['1번','2번','3번','4번'],c:2},
+      {q:'데이터를 저장하는 곳을 무엇이라 하나요?',a:['CPU','메모리','화면','키보드'],c:1},
+    ]},
+    {name:'패턴 찾기',desc:'반복 패턴 예측하기',
+     questions:[
+      {q:'⭐🌙⭐🌙⭐🌙 다음에 올 것은?',a:['⭐','🌙','☀️','🌈'],c:0},
+      {q:'1, 3, 5, 7, ? 다음 수는?',a:['8','9','10','11'],c:1},
+      {q:'🔴🔵🔵🔴🔵🔵🔴 다음에 올 것은?',a:['🔴','🔵','🟢','🟡'],c:1},
+      {q:'2, 4, 8, 16, ? 다음 수는?',a:['18','20','24','32'],c:3},
+      {q:'A, C, E, G, ? 다음 알파벳은?',a:['H','I','J','K'],c:1},
+      {q:'1, 1, 2, 3, 5, 8, ? 다음 수는?',a:['10','11','12','13'],c:3},
+      {q:'🟥🟨🟦🟥🟨🟦 이 패턴의 규칙은?',a:['2개씩 반복','3개씩 반복','4개씩 반복','반복 없음'],c:1},
+      {q:'10, 20, 30, 40, ? 다음 수는?',a:['45','50','55','60'],c:1},
+      {q:'○●○○●○○● 다음에 올 것은?',a:['○','●','△','□'],c:0},
+      {q:'3, 6, 9, 12, ? 규칙은?',a:['2씩 증가','3씩 증가','4씩 증가','5씩 증가'],c:1},
+      {q:'🔺🔻🔺🔻🔺 다음은?',a:['🔺','🔻','⬛','⬜'],c:1},
+      {q:'100, 90, 80, 70, ? 다음 수는?',a:['50','55','60','65'],c:2},
+      {q:'ㄱ, ㄴ, ㄷ, ㄹ, ? 다음은?',a:['ㅁ','ㅂ','ㅅ','ㅇ'],c:0},
+      {q:'1, 4, 9, 16, ? 다음 수는?',a:['20','21','25','30'],c:2},
+      {q:'🌑🌒🌓🌔🌕 다음 패턴은?',a:['🌑 (반복)','🌖 (계속)','🌕 (유지)','🌙 (변형)'],c:1},
+    ]},
+    {name:'조건문',desc:'만약~이면 결과는?',
+     questions:[
+      {q:'만약 비가 오면 우산을 쓴다. 비가 올 때 결과는?',a:['모자를 쓴다','우산을 쓴다','그냥 간다','집에 있는다'],c:1},
+      {q:'x=5일 때, "만약 x>3이면 A, 아니면 B" 결과는?',a:['A','B','AB','없음'],c:0},
+      {q:'점수가 90점 이상이면 "A". 85점이면?',a:['A','A가 아님','오류','모름'],c:1},
+      {q:'만약 나이≥13이면 "청소년". 10살이면?',a:['청소년','청소년이 아님','어른','아기'],c:1},
+      {q:'"만약 참이면" 실행되는 것은?',a:['항상 실행','절대 실행 안됨','가끔 실행','오류'],c:0},
+      {q:'온도>30이면 "더움". 온도가 25일 때?',a:['더움','더움이 아님','오류','모름'],c:1},
+      {q:'만약 A이고 B이면 실행. A만 참이면?',a:['실행됨','실행 안됨','오류','반만 실행'],c:1},
+      {q:'만약 A이거나 B이면 실행. A만 참이면?',a:['실행됨','실행 안됨','오류','반만 실행'],c:0},
+      {q:'x=10일 때, "만약 x==10이면 O, 아니면 X"',a:['O','X','OX','없음'],c:0},
+      {q:'신호등이 빨강이면 멈추고, 초록이면 간다. 노랑이면?',a:['간다','멈춘다','조건에 없음','뛰어간다'],c:2},
+      {q:'"만약 거짓이면" 실행되는 것은?',a:['항상 실행','절대 실행 안됨','가끔 실행','오류'],c:1},
+      {q:'만약 돈≥1000이면 사탕을 산다. 500원이면?',a:['사탕을 산다','못 산다','반만 산다','오류'],c:1},
+      {q:'NOT 참 = ?',a:['참','거짓','없음','오류'],c:1},
+      {q:'참 AND 거짓 = ?',a:['참','거짓','없음','오류'],c:1},
+      {q:'참 OR 거짓 = ?',a:['참','거짓','없음','오류'],c:0},
+    ]}
+  ]
+},
+history:{
+  name:'한국 역사 퀴즈',icon:'📜',color:'from-amber-600 to-yellow-600',bg:'bg-amber-600',accent:'amber',
+  levels:[
+    {name:'고조선~삼국시대',desc:'한국의 시작부터 삼국시대까지',
+     questions:[
+      {q:'고조선을 세운 사람은?',a:['주몽','단군왕검','박혁거세','온조'],c:1},
+      {q:'고구려를 세운 사람은?',a:['단군','주몽','온조','박혁거세'],c:1},
+      {q:'백제를 세운 사람은?',a:['주몽','온조','박혁거세','김수로'],c:1},
+      {q:'신라를 세운 사람은?',a:['온조','주몽','박혁거세','김알지'],c:2},
+      {q:'삼국시대의 세 나라가 아닌 것은?',a:['고구려','백제','신라','고려'],c:3},
+      {q:'광개토대왕이 다스린 나라는?',a:['백제','신라','고구려','가야'],c:2},
+      {q:'삼국을 통일한 나라는?',a:['고구려','백제','신라','가야'],c:2},
+      {q:'가야의 시조는?',a:['단군','주몽','김수로','온조'],c:2},
+      {q:'고조선의 법 "8조법"의 특징은?',a:['세금이 없다','도둑질을 벌한다','왕이 없다','전쟁을 금한다'],c:1},
+      {q:'신라의 신분제도를 무엇이라 하나요?',a:['양반제','골품제','과거제','봉건제'],c:1},
+      {q:'첨성대가 있는 곳은?',a:['서울','부여','경주','평양'],c:2},
+      {q:'첨성대의 용도는?',a:['전쟁용','별 관측용','종교용','저장용'],c:1},
+      {q:'고구려의 수도는?',a:['서울','평양','경주','부여'],c:1},
+      {q:'백제의 문화재가 아닌 것은?',a:['무령왕릉','백제금동대향로','석굴암','미륵사지석탑'],c:2},
+      {q:'삼국시대에 불교를 처음 받아들인 나라는?',a:['신라','백제','고구려','가야'],c:2},
+      {q:'을지문덕 장군이 이긴 전투는?',a:['한산도대첩','살수대첩','귀주대첩','행주대첩'],c:1},
+    ]},
+    {name:'고려~조선',desc:'고려시대부터 조선시대까지',
+     questions:[
+      {q:'고려를 세운 사람은?',a:['이성계','왕건','견훤','궁예'],c:1},
+      {q:'조선을 세운 사람은?',a:['왕건','이성계','세종대왕','정조'],c:1},
+      {q:'한글을 만든 왕은?',a:['태조','세종대왕','정조','영조'],c:1},
+      {q:'한글이 만들어진 해는?',a:['1392년','1443년','1592년','1776년'],c:1},
+      {q:'고려의 수도는?',a:['서울','개성','평양','경주'],c:1},
+      {q:'조선의 수도는?',a:['개성','한양','평양','경주'],c:1},
+      {q:'거북선을 만든 장군은?',a:['을지문덕','이순신','김유신','강감찬'],c:1},
+      {q:'임진왜란이 일어난 해는?',a:['1392년','1443년','1592년','1776년'],c:2},
+      {q:'팔만대장경이 있는 곳은?',a:['불국사','해인사','통도사','송광사'],c:1},
+      {q:'고려청자의 특징적인 색은?',a:['빨간색','비취색(초록)','파란색','하얀색'],c:1},
+      {q:'조선시대 과거시험으로 뽑은 사람은?',a:['군인','관리(신하)','상인','농민'],c:1},
+      {q:'세종대왕 시대의 발명품이 아닌 것은?',a:['측우기','해시계','거북선','훈민정음'],c:2},
+      {q:'강감찬 장군이 이긴 전투는?',a:['살수대첩','귀주대첩','한산도대첩','행주대첩'],c:1},
+      {q:'조선의 신분 중 가장 높은 것은?',a:['상민','양반','중인','천민'],c:1},
+      {q:'고려시대에 만들어진 것은?',a:['한글','금속활자','거북선','석굴암'],c:1},
+      {q:'정조가 만든 성은?',a:['경복궁','수원화성','남한산성','북한산성'],c:1},
+    ]},
+    {name:'근현대사',desc:'일제강점기부터 대한민국까지',
+     questions:[
+      {q:'3·1 운동이 일어난 해는?',a:['1910년','1919년','1945년','1950년'],c:1},
+      {q:'일제강점기가 시작된 해는?',a:['1910년','1919년','1945년','1950년'],c:0},
+      {q:'광복절은 몇 월 며칠인가요?',a:['3월 1일','6월 25일','8월 15일','10월 3일'],c:2},
+      {q:'대한민국 임시정부가 세워진 곳은?',a:['서울','도쿄','상하이','워싱턴'],c:2},
+      {q:'6·25 전쟁이 일어난 해는?',a:['1945년','1948년','1950년','1953년'],c:2},
+      {q:'대한민국 초대 대통령은?',a:['김구','이승만','박정희','김일성'],c:1},
+      {q:'한글날은 몇 월 며칠인가요?',a:['3월 1일','5월 5일','10월 9일','8월 15일'],c:2},
+      {q:'유관순 열사가 참여한 운동은?',a:['6·25 전쟁','3·1 운동','5·18 민주화운동','4·19 혁명'],c:1},
+      {q:'독도는 어느 바다에 있나요?',a:['서해','남해','동해','북해'],c:2},
+      {q:'안중근 의사가 한 일은?',a:['임시정부 수립','이토 히로부미 저격','한글 만들기','독립선언서 작성'],c:1},
+      {q:'대한민국 정부가 수립된 해는?',a:['1945년','1948년','1950년','1953년'],c:1},
+      {q:'88 올림픽이 열린 도시는?',a:['부산','서울','대구','인천'],c:1},
+      {q:'일제강점기에 우리말을 지키려 한 단체는?',a:['독립협회','조선어학회','대한매일신보','신민회'],c:1},
+      {q:'4·19 혁명의 원인은?',a:['일본 침략','부정선거','전쟁','경제위기'],c:1},
+      {q:'2002년 한국에서 열린 세계적 행사는?',a:['올림픽','월드컵','엑스포','G20'],c:1},
+    ]}
+  ]
+}
+};
+
+// ─── CONSTANTS & HELPERS ─────────────────────────────────────────
+const RANKS=['학습 새싹','학습 모험가','학습 전사','학습 영웅','학습 마법사','학습 전설'];
+const RANK_XP=[0,200,600,1500,3500,7000];
+const RANK_EMOJI=['🌱','🗺️','⚔️','🦸','🧙','🏆'];
+const SPRITE_BASE='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+const BOSS_IDS=[150,249,384,487,646,716,800,898];
+const MONSTER_POOL=Array.from({length:200},(_,i)=>i+1);
+
+const playSound=(type)=>{
+  try{
+    const ctx=new(window.AudioContext||window.webkitAudioContext)();
+    const o=ctx.createOscillator();
+    const g=ctx.createGain();
+    o.connect(g);g.connect(ctx.destination);
+    if(type==='correct'){o.frequency.setValueAtTime(523,ctx.currentTime);o.frequency.setValueAtTime(659,ctx.currentTime+0.1);o.frequency.setValueAtTime(784,ctx.currentTime+0.2);g.gain.setValueAtTime(0.3,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.4);o.start(ctx.currentTime);o.stop(ctx.currentTime+0.4);}
+    else if(type==='wrong'){o.frequency.setValueAtTime(200,ctx.currentTime);o.frequency.setValueAtTime(150,ctx.currentTime+0.15);g.gain.setValueAtTime(0.3,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.35);o.start(ctx.currentTime);o.stop(ctx.currentTime+0.35);}
+    else if(type==='levelup'){const o2=ctx.createOscillator();o2.connect(g);o.frequency.setValueAtTime(523,ctx.currentTime);o.frequency.setValueAtTime(659,ctx.currentTime+0.15);o.frequency.setValueAtTime(784,ctx.currentTime+0.3);o2.frequency.setValueAtTime(784,ctx.currentTime+0.3);o2.frequency.setValueAtTime(1047,ctx.currentTime+0.45);g.gain.setValueAtTime(0.3,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.7);o.start(ctx.currentTime);o2.start(ctx.currentTime+0.3);o.stop(ctx.currentTime+0.7);o2.stop(ctx.currentTime+0.7);}
+    else if(type==='boss'){o.type='sawtooth';o.frequency.setValueAtTime(100,ctx.currentTime);o.frequency.linearRampToValueAtTime(400,ctx.currentTime+0.3);o.frequency.linearRampToValueAtTime(100,ctx.currentTime+0.6);g.gain.setValueAtTime(0.2,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.7);o.start(ctx.currentTime);o.stop(ctx.currentTime+0.7);}
+    else if(type==='click'){o.frequency.setValueAtTime(800,ctx.currentTime);g.gain.setValueAtTime(0.15,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.1);o.start(ctx.currentTime);o.stop(ctx.currentTime+0.1);}
+    else if(type==='collect'){o.frequency.setValueAtTime(660,ctx.currentTime);o.frequency.setValueAtTime(880,ctx.currentTime+0.1);o.frequency.setValueAtTime(1100,ctx.currentTime+0.2);g.gain.setValueAtTime(0.25,ctx.currentTime);g.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+0.5);o.start(ctx.currentTime);o.stop(ctx.currentTime+0.5);}
+  }catch(e){}
+};
+
+const speak=(text)=>{
+  try{
+    if('speechSynthesis' in window){
+      window.speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(text);
+      u.lang='ko-KR';u.rate=0.9;u.pitch=1.1;
+      window.speechSynthesis.speak(u);
+    }
+  }catch(e){}
+};
+
+const spawnConfetti=()=>{
+  const colors=['#f87171','#fb923c','#facc15','#4ade80','#60a5fa','#a78bfa','#f472b6'];
+  for(let i=0;i<40;i++){
+    const el=document.createElement('div');
+    el.className='confetti';
+    el.style.left=Math.random()*100+'vw';
+    el.style.backgroundColor=colors[Math.floor(Math.random()*colors.length)];
+    el.style.animationDelay=Math.random()*1.5+'s';
+    el.style.animationDuration=(2+Math.random()*2)+'s';
+    el.style.width=(6+Math.random()*8)+'px';
+    el.style.height=(6+Math.random()*8)+'px';
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(),5000);
+  }
+};
+
+const getToday=()=>new Date().toISOString().slice(0,10);
+const shuffle=(a)=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;};
+const getRank=(xp)=>{for(let i=RANK_XP.length-1;i>=0;i--)if(xp>=RANK_XP[i])return i;return 0;};
+
+const defaultSave=()=>({
+  xp:0,monsters:[],wrongAnswers:[],
+  stats:{totalCorrect:0,totalWrong:0,totalGames:0,streak:0,bestStreak:0,timeAttackBest:{}},
+  subjectProgress:{korean:{},science:{},coding:{},history:{}},
+  bossDefeated:{korean:false,science:false,coding:false,history:false},
+  dailyMissions:{date:'',missions:[],completed:[]},
+  parentPin:'1234',
+  settings:{sound:true,voice:true}
+});
+
+const loadSave=()=>{try{const d=JSON.parse(localStorage.getItem('studyMonsterSave'));return d?{...defaultSave(),...d}:defaultSave();}catch(e){return defaultSave();}};
+const saveSave=(d)=>{localStorage.setItem('studyMonsterSave',JSON.stringify(d));};
+
+// ─── DAILY MISSIONS ──────────────────────────────────────────────
+const MISSION_TEMPLATES=[
+  {id:'q10',desc:'오늘 10문제 풀기',target:10,type:'questions'},
+  {id:'q20',desc:'오늘 20문제 풀기',target:20,type:'questions'},
+  {id:'s3',desc:'3연속 정답 맞추기',target:3,type:'streak'},
+  {id:'s5',desc:'5연속 정답 맞추기',target:5,type:'streak'},
+  {id:'m2',desc:'몬스터 2마리 수집하기',target:2,type:'collect'},
+  {id:'sub2',desc:'2과목 이상 도전하기',target:2,type:'subjects'},
+  {id:'boss',desc:'보스 배틀 도전하기',target:1,type:'boss'},
+  {id:'ta',desc:'타임어택 모드 도전하기',target:1,type:'timeattack'},
+  {id:'perfect',desc:'한 라운드 전부 맞추기',target:1,type:'perfect'},
+];
+
+const generateDailyMissions=()=>{
+  const pool=shuffle(MISSION_TEMPLATES);
+  return pool.slice(0,3);
+};
+
+// ─── MAIN APP ────────────────────────────────────────────────────
+function App(){
+  const [save,setSave]=useState(loadSave);
+  const [screen,setScreen]=useState('home');
+  const [subject,setSubject]=useState(null);
+  const [level,setLevel]=useState(null);
+  const [mode,setMode]=useState('normal');
+  const [showParent,setShowParent]=useState(false);
+
+  useEffect(()=>{saveSave(save);},[save]);
+
+  useEffect(()=>{
+    if(save.dailyMissions.date!==getToday()){
+      setSave(p=>({...p,dailyMissions:{date:getToday(),missions:generateDailyMissions(),completed:[],progress:{}}}));
+    }
+  },[]);
+
+  const updateSave=(fn)=>setSave(p=>{const n=fn(p);return{...n};});
+
+  const addXP=(amount)=>{
+    updateSave(p=>{
+      const oldRank=getRank(p.xp);
+      const newXP=p.xp+amount;
+      const newRank=getRank(newXP);
+      if(newRank>oldRank){
+        setTimeout(()=>{spawnConfetti();playSound('levelup');},300);
+      }
+      return{...p,xp:newXP};
+    });
+  };
+
+  const addMonster=(id)=>{
+    if(!save.monsters.includes(id)){
+      updateSave(p=>({...p,monsters:[...p.monsters,id]}));
+      playSound('collect');
+      return true;
+    }
+    return false;
+  };
+
+  const goHome=()=>{setScreen('home');setSubject(null);setLevel(null);setMode('normal');};
+
+  return(
+    <div className="min-h-screen bg-slate-900 text-white">
+      {screen==='home'&&<HomeScreen save={save} setScreen={setScreen} setSubject={setSubject}/>}
+      {screen==='subject'&&<SubjectScreen subject={subject} save={save} setScreen={setScreen} setLevel={setLevel} setMode={setMode} goHome={goHome}/>}
+      {screen==='quiz'&&<QuizScreen subject={subject} level={level} mode={mode} save={save} updateSave={updateSave} addXP={addXP} addMonster={addMonster} goHome={goHome} setScreen={setScreen}/>}
+      {screen==='boss'&&<BossScreen subject={subject} save={save} updateSave={updateSave} addXP={addXP} addMonster={addMonster} goHome={goHome}/>}
+      {screen==='collection'&&<CollectionScreen save={save} goHome={goHome}/>}
+      {screen==='review'&&<ReviewScreen save={save} updateSave={updateSave} goHome={goHome}/>}
+      {screen==='missions'&&<MissionsScreen save={save} goHome={goHome}/>}
+      {screen==='rank'&&<RankScreen save={save} goHome={goHome}/>}
+      {screen==='parent'&&<ParentScreen save={save} updateSave={updateSave} goHome={goHome}/>}
+      {screen==='timeattack'&&<QuizScreen subject={subject} level={level} mode="timeattack" save={save} updateSave={updateSave} addXP={addXP} addMonster={addMonster} goHome={goHome} setScreen={setScreen}/>}
+    </div>
+  );
+}
+
+// ─── HOME SCREEN ─────────────────────────────────────────────────
+function HomeScreen({save,setScreen,setSubject}){
+  const rank=getRank(save.xp);
+  const nextXP=rank<RANK_XP.length-1?RANK_XP[rank+1]:save.xp;
+  const progress=rank<RANK_XP.length-1?((save.xp-RANK_XP[rank])/(nextXP-RANK_XP[rank]))*100:100;
+  const todayMissions=save.dailyMissions.missions||[];
+  const completedCount=(save.dailyMissions.completed||[]).length;
+
+  return(
+    <div className="min-h-screen p-4 pb-24">
+      <div className="max-w-lg mx-auto">
+        {/* Header */}
+        <div className="text-center mb-6 anim-slide-up">
+          <h1 className="text-3xl font-black mb-1 bg-gradient-to-r from-yellow-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent">
+            학습 몬스터 도감
+          </h1>
+          <p className="text-slate-400 text-sm">공부하고 몬스터를 수집하자!</p>
+        </div>
+
+        {/* Rank & XP */}
+        <div className="glass rounded-2xl p-4 mb-4 anim-slide-up" style={{animationDelay:'0.1s'}}>
+          <div className="flex items-center gap-3 mb-2">
+            <span className="text-3xl">{RANK_EMOJI[rank]}</span>
+            <div className="flex-1">
+              <div className="flex justify-between items-center mb-1">
+                <span className="font-bold text-yellow-400">{RANKS[rank]}</span>
+                <span className="text-xs text-slate-400">XP: {save.xp}</span>
+              </div>
+              <div className="w-full bg-slate-700 rounded-full h-3">
+                <div className="bg-gradient-to-r from-yellow-400 to-amber-500 h-3 rounded-full transition-all duration-500"
+                  style={{width:`${progress}%`}}/>
+              </div>
+              {rank<RANK_XP.length-1&&<p className="text-xs text-slate-500 mt-1">다음 랭크까지 {nextXP-save.xp} XP</p>}
+            </div>
+          </div>
+          <div className="flex justify-between text-xs text-slate-400 mt-2 pt-2 border-t border-slate-700">
+            <span>몬스터: {save.monsters.length}마리</span>
+            <span>정답률: {save.stats.totalCorrect+save.stats.totalWrong>0?Math.round(save.stats.totalCorrect/(save.stats.totalCorrect+save.stats.totalWrong)*100):0}%</span>
+            <span>최고 연속: {save.stats.bestStreak}</span>
+          </div>
+        </div>
+
+        {/* Daily Missions Mini */}
+        <div className="glass rounded-2xl p-3 mb-4 anim-slide-up cursor-pointer btn-press"
+          style={{animationDelay:'0.15s'}} onClick={()=>{playSound('click');setScreen('missions');}}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-xl">📋</span>
+              <span className="font-bold text-sm">오늘의 미션</span>
+            </div>
+            <span className="text-xs bg-blue-600 px-2 py-1 rounded-full">{completedCount}/{todayMissions.length}</span>
+          </div>
+        </div>
+
+        {/* Subject Cards */}
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          {Object.entries(QUESTIONS).map(([key,sub],i)=>(
+            <div key={key}
+              className={`bg-gradient-to-br ${sub.color} rounded-2xl p-4 cursor-pointer btn-press anim-slide-up shadow-lg`}
+              style={{animationDelay:`${0.2+i*0.08}s`}}
+              onClick={()=>{playSound('click');setSubject(key);setScreen('subject');}}>
+              <div className="text-4xl mb-2">{sub.icon}</div>
+              <h3 className="font-bold text-sm">{sub.name}</h3>
+              <p className="text-xs opacity-80 mt-1">{sub.levels.length}단계</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Bottom Buttons */}
+        <div className="grid grid-cols-3 gap-2 mb-4">
+          {[
+            {icon:'📚',label:'도감',screen:'collection'},
+            {icon:'📝',label:'오답노트',screen:'review'},
+            {icon:'🏆',label:'칭호',screen:'rank'},
+          ].map((b,i)=>(
+            <button key={b.screen}
+              className="glass rounded-xl p-3 text-center btn-press anim-slide-up"
+              style={{animationDelay:`${0.4+i*0.06}s`}}
+              onClick={()=>{playSound('click');setScreen(b.screen);}}>
+              <div className="text-2xl mb-1">{b.icon}</div>
+              <div className="text-xs font-bold">{b.label}</div>
+            </button>
+          ))}
+        </div>
+
+        <button className="w-full glass rounded-xl p-3 text-center btn-press text-xs text-slate-400 anim-slide-up"
+          style={{animationDelay:'0.55s'}}
+          onClick={()=>{playSound('click');setScreen('parent');}}>
+          👨‍👩‍👧 학부모 대시보드
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── SUBJECT SCREEN ──────────────────────────────────────────────
+function SubjectScreen({subject,save,setScreen,setLevel,setMode,goHome}){
+  const sub=QUESTIONS[subject];
+  const prog=save.subjectProgress[subject]||{};
+
+  return(
+    <div className="min-h-screen p-4">
+      <div className="max-w-lg mx-auto">
+        <button className="text-slate-400 mb-4 btn-press flex items-center gap-1" onClick={goHome}>
+          ← 돌아가기
+        </button>
+        <div className={`bg-gradient-to-br ${sub.color} rounded-2xl p-5 mb-5 anim-bounce-in`}>
+          <div className="text-5xl mb-2">{sub.icon}</div>
+          <h2 className="text-2xl font-black">{sub.name}</h2>
+        </div>
+
+        {/* Levels */}
+        <div className="space-y-3 mb-5">
+          {sub.levels.map((lv,i)=>{
+            const key=`lv${i}`;
+            const done=prog[key]||{correct:0,total:0};
+            const pct=done.total>0?Math.round(done.correct/done.total*100):0;
+            return(
+              <div key={i} className="glass rounded-xl p-4 btn-press anim-slide-up cursor-pointer"
+                style={{animationDelay:`${i*0.1}s`}}
+                onClick={()=>{playSound('click');setLevel(i);setMode('normal');setScreen('quiz');}}>
+                <div className="flex justify-between items-center mb-1">
+                  <h3 className="font-bold">Level {i+1}: {lv.name}</h3>
+                  {done.total>0&&<span className={`text-xs px-2 py-1 rounded-full ${pct>=80?'bg-green-600':pct>=50?'bg-yellow-600':'bg-red-600'}`}>{pct}%</span>}
+                </div>
+                <p className="text-xs text-slate-400">{lv.desc}</p>
+                <p className="text-xs text-slate-500 mt-1">{lv.questions.length}문제</p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Time Attack */}
+        <button className="w-full glass rounded-xl p-4 mb-3 btn-press anim-slide-up flex items-center gap-3"
+          style={{animationDelay:'0.3s'}}
+          onClick={()=>{playSound('click');setLevel(0);setMode('timeattack');setScreen('timeattack');}}>
+          <span className="text-2xl">⏱️</span>
+          <div className="text-left">
+            <div className="font-bold">타임어택 모드</div>
+            <div className="text-xs text-slate-400">60초 안에 최대한 많이 맞추기!</div>
+          </div>
+        </button>
+
+        {/* Boss Battle */}
+        <button className={`w-full rounded-xl p-4 btn-press anim-slide-up flex items-center gap-3 ${save.bossDefeated[subject]?'bg-green-900/30 border border-green-700':'bg-red-900/30 border border-red-700 anim-pulse-glow'}`}
+          style={{animationDelay:'0.4s'}}
+          onClick={()=>{playSound('boss');setScreen('boss');}}>
+          <span className="text-2xl">👹</span>
+          <div className="text-left">
+            <div className="font-bold">보스 배틀{save.bossDefeated[subject]?' ✅':''}</div>
+            <div className="text-xs text-slate-400">{save.bossDefeated[subject]?'클리어! 다시 도전 가능':'모든 레벨의 문제를 섞어서 도전!'}</div>
+          </div>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── QUIZ SCREEN ─────────────────────────────────────────────────
+function QuizScreen({subject,level,mode,save,updateSave,addXP,addMonster,goHome,setScreen}){
+  const sub=QUESTIONS[subject];
+  const isTimeAttack=mode==='timeattack';
+
+  const allQuestions=useMemo(()=>{
+    if(isTimeAttack){
+      const all=sub.levels.flatMap(l=>l.questions);
+      return shuffle(all);
+    }
+    return shuffle(sub.levels[level].questions);
+  },[subject,level,mode]);
+
+  const [qi,setQi]=useState(0);
+  const [score,setScore]=useState(0);
+  const [streak,setStreak]=useState(0);
+  const [answered,setAnswered]=useState(null);
+  const [showResult,setShowResult]=useState(false);
+  const [finished,setFinished]=useState(false);
+  const [timer,setTimer]=useState(isTimeAttack?60:null);
+  const [taScore,setTaScore]=useState(0);
+  const [sessionWrong,setSessionWrong]=useState([]);
+  const [sessionSubjects,setSessionSubjects]=useState(new Set());
+  const timerRef=useRef(null);
+
+  useEffect(()=>{
+    if(isTimeAttack&&timer!==null){
+      timerRef.current=setInterval(()=>{
+        setTimer(p=>{
+          if(p<=1){clearInterval(timerRef.current);setFinished(true);return 0;}
+          return p-1;
+        });
+      },1000);
+      return()=>clearInterval(timerRef.current);
+    }
+  },[isTimeAttack]);
+
+  const currentQ=allQuestions[qi];
+  if(!currentQ&&!finished)return <div className="p-8 text-center">로딩중...</div>;
+
+  const handleAnswer=(idx)=>{
+    if(answered!==null)return;
+    setAnswered(idx);
+    const correct=idx===currentQ.c;
+    if(correct){
+      playSound('correct');
+      setScore(p=>p+1);
+      setStreak(p=>p+1);
+      if(isTimeAttack)setTaScore(p=>p+1);
+      addXP(10+(streak>=3?5:0));
+      updateSave(p=>({...p,stats:{...p.stats,totalCorrect:p.stats.totalCorrect+1,streak:p.stats.streak+1,bestStreak:Math.max(p.stats.bestStreak,p.stats.streak+1)}}));
+    }else{
+      playSound('wrong');
+      setStreak(0);
+      setSessionWrong(p=>[...p,{q:currentQ.q,a:currentQ.a,c:currentQ.c,userAnswer:idx,subject:sub.name}]);
+      updateSave(p=>{
+        const wa=[...p.wrongAnswers,{q:currentQ.q,a:currentQ.a,c:currentQ.c,subject:sub.name,date:getToday()}];
+        if(wa.length>100)wa.splice(0,wa.length-100);
+        return{...p,wrongAnswers:wa,stats:{...p.stats,totalWrong:p.stats.totalWrong+1,streak:0}};
+      });
+    }
+    setShowResult(true);
+    setTimeout(()=>{
+      setShowResult(false);
+      setAnswered(null);
+      if(qi+1>=allQuestions.length&&!isTimeAttack){
+        setFinished(true);
+        // Record progress
+        updateSave(p=>{
+          const sp={...p.subjectProgress};
+          if(!sp[subject])sp[subject]={};
+          const key=`lv${level}`;
+          const old=sp[subject][key]||{correct:0,total:0};
+          sp[subject][key]={correct:Math.max(old.correct,score+(correct?1:0)),total:allQuestions.length};
+          return{...p,subjectProgress:sp,stats:{...p.stats,totalGames:p.stats.totalGames+1}};
+        });
+      }else{
+        setQi(p=>p+1);
+      }
+    },1500);
+  };
+
+  // Read question
+  const readQuestion=()=>{
+    if(save.settings?.voice!==false&&currentQ)speak(currentQ.q);
+  };
+
+  if(finished){
+    const total=isTimeAttack?taScore:allQuestions.length;
+    const finalScore=isTimeAttack?taScore:score;
+    const pct=isTimeAttack?100:Math.round(score/allQuestions.length*100);
+    const monsterEarned=finalScore>=3;
+    const mId=MONSTER_POOL[Math.floor(Math.random()*MONSTER_POOL.length)];
+
+    return(
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="max-w-md w-full text-center anim-bounce-in">
+          <ResultCard
+            score={isTimeAttack?taScore:score}
+            total={isTimeAttack?'타임어택':allQuestions.length}
+            pct={pct}
+            monsterEarned={monsterEarned}
+            monsterId={mId}
+            addMonster={addMonster}
+            isTimeAttack={isTimeAttack}
+            sessionWrong={sessionWrong}
+          />
+          <div className="flex gap-3 mt-4">
+            <button className="flex-1 bg-slate-700 rounded-xl py-3 font-bold btn-press" onClick={goHome}>홈으로</button>
+            <button className="flex-1 bg-blue-600 rounded-xl py-3 font-bold btn-press"
+              onClick={()=>{setQi(0);setScore(0);setStreak(0);setAnswered(null);setFinished(false);setTimer(isTimeAttack?60:null);setTaScore(0);setSessionWrong([]);}}>
+              다시 도전
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return(
+    <div className="min-h-screen p-4">
+      <div className="max-w-lg mx-auto">
+        {/* Top bar */}
+        <div className="flex justify-between items-center mb-4">
+          <button className="text-slate-400 btn-press" onClick={goHome}>✕</button>
+          <div className="flex items-center gap-2">
+            {isTimeAttack&&<span className={`font-bold text-lg ${timer<=10?'text-red-400 anim-shake':'text-yellow-400'}`}>⏱️ {timer}s</span>}
+            {!isTimeAttack&&<span className="text-sm text-slate-400">{qi+1}/{allQuestions.length}</span>}
+            <span className="text-sm text-yellow-400">🔥{streak}</span>
+          </div>
+          <div className="text-sm font-bold text-green-400">{score}점</div>
+        </div>
+
+        {/* Progress bar */}
+        {!isTimeAttack&&(
+          <div className="w-full bg-slate-700 rounded-full h-2 mb-4">
+            <div className={`bg-gradient-to-r ${sub.color} h-2 rounded-full transition-all`}
+              style={{width:`${(qi/allQuestions.length)*100}%`}}/>
+          </div>
+        )}
+        {isTimeAttack&&(
+          <div className="w-full bg-slate-700 rounded-full h-2 mb-4">
+            <div className="bg-gradient-to-r from-red-500 to-yellow-500 h-2 rounded-full timer-bar"
+              style={{width:`${(timer/60)*100}%`}}/>
+          </div>
+        )}
+
+        {/* Question */}
+        <div className="glass rounded-2xl p-5 mb-4 anim-slide-up">
+          <div className="flex justify-between items-start mb-3">
+            <span className={`${sub.bg} text-xs px-2 py-1 rounded-full`}>{sub.name}</span>
+            <button className="text-lg btn-press" onClick={readQuestion} title="읽어주기">🔊</button>
+          </div>
+          <h3 className="text-lg font-bold leading-relaxed">{currentQ.q}</h3>
+        </div>
+
+        {/* Answers */}
+        <div className="space-y-2">
+          {currentQ.a.map((ans,i)=>{
+            let cls='glass';
+            if(answered!==null){
+              if(i===currentQ.c)cls='bg-green-600/80 border border-green-400';
+              else if(i===answered&&i!==currentQ.c)cls='bg-red-600/80 border border-red-400 anim-shake';
+            }
+            return(
+              <button key={i}
+                className={`w-full ${cls} rounded-xl p-4 text-left btn-press transition-all ${answered===null?'hover:bg-slate-700':''}` }
+                onClick={()=>handleAnswer(i)}
+                disabled={answered!==null}>
+                <span className="font-bold mr-2 text-slate-400">{['①','②','③','④'][i]}</span>
+                {ans}
+                {answered!==null&&i===currentQ.c&&<span className="float-right">✅</span>}
+                {answered===i&&i!==currentQ.c&&<span className="float-right">❌</span>}
+              </button>
+            );
+          })}
+        </div>
+
+        {showResult&&answered!==null&&answered!==currentQ.c&&(
+          <div className="mt-3 p-3 bg-blue-900/50 rounded-xl text-sm anim-slide-up">
+            💡 정답: <strong>{currentQ.a[currentQ.c]}</strong>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── RESULT CARD ─────────────────────────────────────────────────
+function ResultCard({score,total,pct,monsterEarned,monsterId,addMonster,isTimeAttack,sessionWrong}){
+  const [collected,setCollected]=useState(false);
+
+  useEffect(()=>{
+    if(monsterEarned){
+      setTimeout(()=>spawnConfetti(),500);
+    }
+  },[]);
+
+  const handleCollect=()=>{
+    if(!collected){
+      addMonster(monsterId);
+      setCollected(true);
+    }
+  };
+
+  return(
+    <div className="glass rounded-2xl p-6">
+      <h2 className="text-2xl font-black mb-2">{isTimeAttack?'⏱️ 타임어택 결과':'🎉 라운드 완료!'}</h2>
+      <div className="text-5xl font-black text-yellow-400 mb-2">
+        {isTimeAttack?`${score}문제 정답!`:`${score}/${total}`}
+      </div>
+      {!isTimeAttack&&<p className="text-slate-400 mb-4">정답률: {pct}%</p>}
+
+      {monsterEarned&&(
+        <div className="bg-slate-800 rounded-xl p-4 mb-4 anim-bounce-in">
+          <p className="text-sm text-yellow-400 mb-2">🎊 몬스터 획득!</p>
+          <img src={`${SPRITE_BASE}${monsterId}.png`} alt="monster" className="w-24 h-24 mx-auto monster-sprite anim-float"/>
+          <button className={`mt-2 px-4 py-2 rounded-lg font-bold btn-press ${collected?'bg-green-700':'bg-yellow-600 hover:bg-yellow-500'}`}
+            onClick={handleCollect} disabled={collected}>
+            {collected?'수집 완료! ✅':'수집하기 📥'}
+          </button>
+        </div>
+      )}
+
+      {sessionWrong.length>0&&(
+        <div className="mt-3 text-left">
+          <p className="text-sm text-red-400 mb-1">틀린 문제 {sessionWrong.length}개 → 오답노트에 저장됨</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── BOSS BATTLE ─────────────────────────────────────────────────
+function BossScreen({subject,save,updateSave,addXP,addMonster,goHome}){
+  const sub=QUESTIONS[subject];
+  const allQ=useMemo(()=>shuffle(sub.levels.flatMap(l=>l.questions)).slice(0,10),[subject]);
+  const bossIdx=Object.keys(QUESTIONS).indexOf(subject);
+  const bossId=BOSS_IDS[bossIdx]||BOSS_IDS[0];
+
+  const [qi,setQi]=useState(0);
+  const [bossHP,setBossHP]=useState(100);
+  const [playerHP,setPlayerHP]=useState(100);
+  const [answered,setAnswered]=useState(null);
+  const [finished,setFinished]=useState(false);
+  const [won,setWon]=useState(false);
+  const [hitAnim,setHitAnim]=useState(false);
+  const [streak,setStreak]=useState(0);
+
+  const currentQ=allQ[qi];
+
+  const handleAnswer=(idx)=>{
+    if(answered!==null||finished)return;
+    setAnswered(idx);
+    const correct=idx===currentQ.c;
+    if(correct){
+      playSound('correct');
+      const dmg=15+(streak>=2?10:0);
+      const newHP=Math.max(0,bossHP-dmg);
+      setBossHP(newHP);
+      setHitAnim(true);
+      setTimeout(()=>setHitAnim(false),300);
+      setStreak(p=>p+1);
+      addXP(15);
+      if(newHP<=0){
+        setTimeout(()=>{
+          setFinished(true);setWon(true);
+          spawnConfetti();playSound('levelup');
+          updateSave(p=>({...p,bossDefeated:{...p.bossDefeated,[subject]:true}}));
+          addXP(100);
+        },500);
+        return;
+      }
+    }else{
+      playSound('wrong');
+      setStreak(0);
+      const newPHP=Math.max(0,playerHP-20);
+      setPlayerHP(newPHP);
+      if(newPHP<=0){
+        setTimeout(()=>{setFinished(true);setWon(false);},500);
+        return;
+      }
+    }
+    setTimeout(()=>{
+      setAnswered(null);
+      if(qi+1<allQ.length){setQi(p=>p+1);}
+      else{setFinished(true);setWon(bossHP<=25);}
+    },1500);
+  };
+
+  if(finished){
+    return(
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="max-w-md w-full text-center anim-bounce-in">
+          <div className="glass rounded-2xl p-6">
+            {won?(
+              <>
+                <h2 className="text-3xl font-black text-yellow-400 mb-3">🏆 보스 처치!</h2>
+                <img src={`${SPRITE_BASE}${bossId}.png`} className="w-32 h-32 mx-auto monster-sprite mb-3" alt="boss"/>
+                <p className="text-slate-300 mb-4">전설의 몬스터를 획득했습니다!</p>
+                <button className="bg-yellow-600 px-6 py-3 rounded-xl font-bold btn-press"
+                  onClick={()=>{addMonster(bossId);}}>수집하기 📥</button>
+              </>
+            ):(
+              <>
+                <h2 className="text-3xl font-black text-red-400 mb-3">💀 패배...</h2>
+                <p className="text-slate-300 mb-4">다시 도전해보세요!</p>
+              </>
+            )}
+            <button className="mt-4 bg-slate-700 px-6 py-3 rounded-xl font-bold btn-press w-full" onClick={goHome}>돌아가기</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return(
+    <div className="min-h-screen p-4">
+      <div className="max-w-lg mx-auto">
+        <button className="text-slate-400 mb-3 btn-press" onClick={goHome}>← 포기</button>
+
+        {/* Boss display */}
+        <div className="glass rounded-2xl p-4 mb-4 text-center">
+          <p className="text-red-400 font-bold mb-1">👹 BOSS</p>
+          <img src={`${SPRITE_BASE}${bossId}.png`}
+            className={`w-28 h-28 mx-auto monster-sprite ${hitAnim?'anim-hit':'anim-boss'}`} alt="boss"/>
+          <div className="mt-2">
+            <div className="flex justify-between text-xs mb-1">
+              <span>보스 HP</span><span>{bossHP}%</span>
+            </div>
+            <div className="w-full bg-slate-700 rounded-full h-3">
+              <div className="bg-red-500 h-3 rounded-full transition-all" style={{width:`${bossHP}%`}}/>
+            </div>
+          </div>
+          <div className="mt-2">
+            <div className="flex justify-between text-xs mb-1">
+              <span>내 HP</span><span>{playerHP}%</span>
+            </div>
+            <div className="w-full bg-slate-700 rounded-full h-3">
+              <div className="bg-green-500 h-3 rounded-full transition-all" style={{width:`${playerHP}%`}}/>
+            </div>
+          </div>
+        </div>
+
+        {/* Question */}
+        {currentQ&&(
+          <>
+            <div className="glass rounded-2xl p-4 mb-3">
+              <p className="text-xs text-slate-400 mb-2">문제 {qi+1}/{allQ.length}</p>
+              <h3 className="font-bold">{currentQ.q}</h3>
+            </div>
+            <div className="space-y-2">
+              {currentQ.a.map((ans,i)=>{
+                let cls='glass';
+                if(answered!==null){
+                  if(i===currentQ.c)cls='bg-green-600/80 border border-green-400';
+                  else if(i===answered&&i!==currentQ.c)cls='bg-red-600/80 border border-red-400 anim-shake';
+                }
+                return(
+                  <button key={i} className={`w-full ${cls} rounded-xl p-3 text-left btn-press`}
+                    onClick={()=>handleAnswer(i)} disabled={answered!==null}>
+                    {['①','②','③','④'][i]} {ans}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── COLLECTION SCREEN ───────────────────────────────────────────
+function CollectionScreen({save,goHome}){
+  const [selected,setSelected]=useState(null);
+
+  return(
+    <div className="min-h-screen p-4">
+      <div className="max-w-lg mx-auto">
+        <button className="text-slate-400 mb-4 btn-press" onClick={goHome}>← 돌아가기</button>
+        <h2 className="text-2xl font-black mb-1">📚 몬스터 도감</h2>
+        <p className="text-slate-400 text-sm mb-4">수집한 몬스터: {save.monsters.length}마리</p>
+
+        {save.monsters.length===0?(
+          <div className="glass rounded-2xl p-8 text-center">
+            <p className="text-5xl mb-3">🥚</p>
+            <p className="text-slate-400">아직 수집한 몬스터가 없어요!</p>
+            <p className="text-slate-500 text-sm mt-1">퀴즈를 풀어 몬스터를 수집하세요</p>
+          </div>
+        ):(
+          <div className="grid grid-cols-5 gap-2">
+            {save.monsters.map((id,i)=>(
+              <div key={i} className={`glass rounded-lg p-1 cursor-pointer btn-press ${selected===id?'ring-2 ring-yellow-400':''}`}
+                onClick={()=>{playSound('click');setSelected(id===selected?null:id);}}>
+                <img src={`${SPRITE_BASE}${id}.png`} className="w-full monster-sprite" alt={`#${id}`}
+                  loading="lazy"/>
+                <p className="text-xs text-center text-slate-500">#{id}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {selected&&(
+          <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+            onClick={()=>setSelected(null)}>
+            <div className="glass rounded-2xl p-6 text-center anim-bounce-in max-w-xs" onClick={e=>e.stopPropagation()}>
+              <img src={`${SPRITE_BASE}${selected}.png`} className="w-32 h-32 mx-auto monster-sprite anim-float" alt=""/>
+              <h3 className="text-xl font-bold mt-2">몬스터 #{selected}</h3>
+              <p className="text-sm text-slate-400 mt-1">
+                {BOSS_IDS.includes(selected)?'⭐ 전설 등급 보스 몬스터':'일반 몬스터'}
+              </p>
+              <button className="mt-4 bg-slate-700 px-4 py-2 rounded-lg btn-press" onClick={()=>setSelected(null)}>닫기</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── REVIEW SCREEN ───────────────────────────────────────────────
+function ReviewScreen({save,updateSave,goHome}){
+  const wrongs=save.wrongAnswers||[];
+  const [filter,setFilter]=useState('all');
+  const filtered=filter==='all'?wrongs:wrongs.filter(w=>w.subject===filter);
+
+  return(
+    <div className="min-h-screen p-4">
+      <div className="max-w-lg mx-auto">
+        <button className="text-slate-400 mb-4 btn-press" onClick={goHome}>← 돌아가기</button>
+        <h2 className="text-2xl font-black mb-1">📝 오답노트</h2>
+        <p className="text-slate-400 text-sm mb-4">틀린 문제를 다시 복습하세요 ({wrongs.length}개)</p>
+
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-2">
+          {['all','한국어 맞춤법','과학 퀴즈','코딩 퍼즐','한국 역사 퀴즈'].map(f=>(
+            <button key={f} className={`px-3 py-1 rounded-full text-xs whitespace-nowrap btn-press ${filter===f?'bg-blue-600':'bg-slate-700'}`}
+              onClick={()=>setFilter(f)}>{f==='all'?'전체':f}</button>
+          ))}
+        </div>
+
+        {filtered.length===0?(
+          <div className="glass rounded-2xl p-8 text-center">
+            <p className="text-4xl mb-3">✨</p>
+            <p className="text-slate-400">오답이 없습니다!</p>
+          </div>
+        ):(
+          <div className="space-y-3">
+            {filtered.slice(-20).reverse().map((w,i)=>(
+              <div key={i} className="glass rounded-xl p-4 anim-slide-up" style={{animationDelay:`${i*0.05}s`}}>
+                <p className="text-xs text-slate-500 mb-1">{w.subject} • {w.date}</p>
+                <p className="font-bold text-sm mb-2">{w.q}</p>
+                <p className="text-green-400 text-sm">✅ 정답: {w.a[w.c]}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {wrongs.length>0&&(
+          <button className="w-full mt-4 bg-red-900/50 border border-red-700 rounded-xl py-3 text-sm btn-press"
+            onClick={()=>{if(confirm('오답노트를 비우시겠습니까?'))updateSave(p=>({...p,wrongAnswers:[]}));}}>
+            오답노트 비우기
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── MISSIONS SCREEN ─────────────────────────────────────────────
+function MissionsScreen({save,goHome}){
+  const missions=save.dailyMissions.missions||[];
+  const completed=save.dailyMissions.completed||[];
+
+  return(
+    <div className="min-h-screen p-4">
+      <div className="max-w-lg mx-auto">
+        <button className="text-slate-400 mb-4 btn-press" onClick={goHome}>← 돌아가기</button>
+        <h2 className="text-2xl font-black mb-1">📋 오늘의 미션</h2>
+        <p className="text-slate-400 text-sm mb-4">{getToday()}</p>
+
+        <div className="space-y-3">
+          {missions.map((m,i)=>{
+            const done=completed.includes(m.id);
+            return(
+              <div key={i} className={`glass rounded-xl p-4 anim-slide-up ${done?'border border-green-600/50':''}`}
+                style={{animationDelay:`${i*0.1}s`}}>
+                <div className="flex items-center gap-3">
+                  <span className={`text-2xl ${done?'':'opacity-50'}`}>{done?'✅':'⬜'}</span>
+                  <div>
+                    <p className={`font-bold ${done?'text-green-400 line-through':''}`}>{m.desc}</p>
+                    <p className="text-xs text-slate-500">보상: 50 XP</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {missions.length===0&&(
+          <div className="glass rounded-2xl p-8 text-center">
+            <p className="text-4xl mb-3">🌟</p>
+            <p className="text-slate-400">미션을 불러오는 중...</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── RANK SCREEN ─────────────────────────────────────────────────
+function RankScreen({save,goHome}){
+  const currentRank=getRank(save.xp);
+
+  return(
+    <div className="min-h-screen p-4">
+      <div className="max-w-lg mx-auto">
+        <button className="text-slate-400 mb-4 btn-press" onClick={goHome}>← 돌아가기</button>
+        <h2 className="text-2xl font-black mb-4">🏆 칭호 시스템</h2>
+
+        <div className="space-y-3">
+          {RANKS.map((name,i)=>{
+            const unlocked=i<=currentRank;
+            const isCurrent=i===currentRank;
+            return(
+              <div key={i} className={`glass rounded-xl p-4 anim-slide-up ${isCurrent?'ring-2 ring-yellow-400':''} ${!unlocked?'opacity-40':''}`}
+                style={{animationDelay:`${i*0.08}s`}}>
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl">{RANK_EMOJI[i]}</span>
+                  <div className="flex-1">
+                    <div className="flex justify-between">
+                      <span className={`font-bold ${isCurrent?'text-yellow-400':unlocked?'text-white':'text-slate-500'}`}>
+                        {name}
+                        {isCurrent&&' ← 현재'}
+                      </span>
+                      <span className="text-xs text-slate-500">{RANK_XP[i]} XP</span>
+                    </div>
+                  </div>
+                  {unlocked&&<span className="text-green-400">✅</span>}
+                  {!unlocked&&<span className="text-slate-600">🔒</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── PARENT DASHBOARD ────────────────────────────────────────────
+function ParentScreen({save,updateSave,goHome}){
+  const [pin,setPin]=useState('');
+  const [authed,setAuthed]=useState(false);
+
+  const checkPin=()=>{
+    if(pin===(save.parentPin||'1234')){setAuthed(true);}
+    else{alert('비밀번호가 틀렸습니다.');}
+  };
+
+  if(!authed){
+    return(
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="max-w-sm w-full glass rounded-2xl p-6 text-center anim-bounce-in">
+          <h2 className="text-xl font-black mb-4">👨‍👩‍👧 학부모 대시보드</h2>
+          <p className="text-sm text-slate-400 mb-4">비밀번호를 입력하세요 (기본: 1234)</p>
+          <input type="password" value={pin} onChange={e=>setPin(e.target.value)}
+            onKeyDown={e=>e.key==='Enter'&&checkPin()}
+            className="w-full bg-slate-800 rounded-lg p-3 text-center text-lg mb-3 outline-none focus:ring-2 ring-blue-500"
+            placeholder="****" maxLength={6}/>
+          <div className="flex gap-2">
+            <button className="flex-1 bg-slate-700 rounded-lg py-3 btn-press" onClick={goHome}>취소</button>
+            <button className="flex-1 bg-blue-600 rounded-lg py-3 font-bold btn-press" onClick={checkPin}>확인</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const stats=save.stats;
+  const total=stats.totalCorrect+stats.totalWrong;
+  const rate=total>0?Math.round(stats.totalCorrect/total*100):0;
+
+  return(
+    <div className="min-h-screen p-4">
+      <div className="max-w-lg mx-auto">
+        <button className="text-slate-400 mb-4 btn-press" onClick={goHome}>← 돌아가기</button>
+        <h2 className="text-2xl font-black mb-4">👨‍👩‍👧 학부모 대시보드</h2>
+
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <div className="glass rounded-xl p-4 text-center">
+            <p className="text-3xl font-black text-blue-400">{total}</p>
+            <p className="text-xs text-slate-400">총 문제 수</p>
+          </div>
+          <div className="glass rounded-xl p-4 text-center">
+            <p className="text-3xl font-black text-green-400">{rate}%</p>
+            <p className="text-xs text-slate-400">정답률</p>
+          </div>
+          <div className="glass rounded-xl p-4 text-center">
+            <p className="text-3xl font-black text-yellow-400">{save.xp}</p>
+            <p className="text-xs text-slate-400">총 XP</p>
+          </div>
+          <div className="glass rounded-xl p-4 text-center">
+            <p className="text-3xl font-black text-purple-400">{save.monsters.length}</p>
+            <p className="text-xs text-slate-400">수집 몬스터</p>
+          </div>
+        </div>
+
+        <div className="glass rounded-xl p-4 mb-4">
+          <h3 className="font-bold mb-3">과목별 진행도</h3>
+          {Object.entries(QUESTIONS).map(([key,sub])=>{
+            const prog=save.subjectProgress[key]||{};
+            const levels=sub.levels.length;
+            const completed=Object.keys(prog).length;
+            return(
+              <div key={key} className="mb-3">
+                <div className="flex justify-between text-sm mb-1">
+                  <span>{sub.icon} {sub.name}</span>
+                  <span className="text-slate-400">{completed}/{levels} 레벨</span>
+                </div>
+                <div className="w-full bg-slate-700 rounded-full h-2">
+                  <div className={`bg-gradient-to-r ${sub.color} h-2 rounded-full`}
+                    style={{width:`${(completed/levels)*100}%`}}/>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="glass rounded-xl p-4 mb-4">
+          <h3 className="font-bold mb-3">학습 통계</h3>
+          <div className="space-y-2 text-sm">
+            <div className="flex justify-between"><span className="text-slate-400">총 정답</span><span>{stats.totalCorrect}</span></div>
+            <div className="flex justify-between"><span className="text-slate-400">총 오답</span><span>{stats.totalWrong}</span></div>
+            <div className="flex justify-between"><span className="text-slate-400">최고 연속 정답</span><span>{stats.bestStreak}</span></div>
+            <div className="flex justify-between"><span className="text-slate-400">총 게임 횟수</span><span>{stats.totalGames}</span></div>
+            <div className="flex justify-between"><span className="text-slate-400">현재 랭크</span><span>{RANKS[getRank(save.xp)]}</span></div>
+            <div className="flex justify-between"><span className="text-slate-400">오답노트</span><span>{(save.wrongAnswers||[]).length}개</span></div>
+          </div>
+        </div>
+
+        <div className="glass rounded-xl p-4 mb-4">
+          <h3 className="font-bold mb-3">보스 배틀</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {Object.entries(QUESTIONS).map(([key,sub])=>(
+              <div key={key} className={`rounded-lg p-2 text-center text-sm ${save.bossDefeated[key]?'bg-green-900/30 border border-green-700':'bg-slate-800'}`}>
+                {sub.icon} {save.bossDefeated[key]?'✅ 클리어':'미클리어'}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <button className="w-full bg-red-900/50 border border-red-700 rounded-xl py-3 text-sm btn-press"
+          onClick={()=>{
+            if(confirm('모든 데이터를 초기화하시겠습니까?')){
+              const fresh=defaultSave();
+              saveSave(fresh);
+              window.location.reload();
+            }
+          }}>
+          ⚠️ 데이터 초기화
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
